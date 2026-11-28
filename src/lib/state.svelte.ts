@@ -25,6 +25,7 @@ export interface AppStateSnapshot {
   mnemonicMappingName: string;
   queueState: ReturnType<FlashcardQueueManager['getState']>;
   currentWordIndex: number;
+  emojiFontSize: number;
 }
 
 const defaultWords: WordItem[] = [
@@ -42,6 +43,7 @@ class AppState {
   mnemonicMappingName = $state<string>('tokipona-12-emoji.json');
   queueManager = $state<FlashcardQueueManager>(new FlashcardQueueManager());
   currentWordIndex = $state<number>(0);
+  emojiFontSize = $state<number>(5);
 
   constructor() {
     this.loadFromLocalStorage();
@@ -85,6 +87,15 @@ class AppState {
       if (savedCurrentWordIndex) {
         this.currentWordIndex = parseInt(savedCurrentWordIndex, 10);
       }
+
+      // Load emoji font size
+      const savedEmojiFontSize = localStorage.getItem('wordslide_emojiFontSize');
+      if (savedEmojiFontSize) {
+        const parsed = parseInt(savedEmojiFontSize, 10);
+        if (!isNaN(parsed)) {
+          this.emojiFontSize = Math.min(25, Math.max(5, parsed));
+        }
+      }
     } catch (error) {
       console.error('Failed to load state from localStorage:', error);
     }
@@ -121,6 +132,11 @@ class AppState {
     this.saveItemToLocalStorage('currentWordIndex', this.currentWordIndex.toString());
   }
 
+  setEmojiFontSize(size: number) {
+    this.emojiFontSize = Math.min(25, Math.max(5, size));
+    this.saveItemToLocalStorage('emojiFontSize', this.emojiFontSize.toString());
+  }
+
   saveQueueState() {
     this.saveItemToLocalStorage('queueState', JSON.stringify(this.queueManager.getState()));
   }
@@ -135,7 +151,8 @@ class AppState {
       mnemonicMapping: {...this.mnemonicMapping},
       mnemonicMappingName: this.mnemonicMappingName,
       queueState: this.queueManager.getState(),
-      currentWordIndex: this.currentWordIndex
+      currentWordIndex: this.currentWordIndex,
+      emojiFontSize: this.emojiFontSize
     };
   }
 
@@ -149,6 +166,7 @@ class AppState {
     this.mnemonicMappingName = state.mnemonicMappingName;
     this.queueManager.restoreState(state.queueState);
     this.currentWordIndex = state.currentWordIndex;
+    this.emojiFontSize = state.emojiFontSize ?? 5;
   }
 }
 

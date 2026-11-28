@@ -8,6 +8,7 @@
   let intervalId: any = null;
   let learnContainer: HTMLDivElement | null = $state(null);
   let isFullscreen = $state(false);
+  let isMoreOpen = $state(false);
 
   // Derive active word
   const activeWord = $derived(appState.words[appState.currentWordIndex] || null);
@@ -172,6 +173,17 @@
     }
   }
 
+  function toggleMore(e: MouseEvent) {
+    e.stopPropagation();
+    isMoreOpen = !isMoreOpen;
+  }
+
+  function handleWindowClick() {
+    if (isMoreOpen) {
+      isMoreOpen = false;
+    }
+  }
+
   // Keep fullscreen state in sync (e.g. when the user presses Esc)
   $effect(() => {
     const handler = () => {
@@ -205,6 +217,8 @@
 
 </script>
 
+<svelte:window onclick={handleWindowClick} />
+
 <div class="learn-container" bind:this={learnContainer}>
   {#if appState.words.length === 0}
     <div class="notification is-warning has-text-centered">
@@ -224,26 +238,26 @@
         <hr style="opacity: 0.5;" />
 
         <!-- Representative Ruby Emoji Space -->
-        <div class="emoji-container is-flex is-justify-content-center is-align-items-center" style="height: 160px; overflow-y: hidden;">
+        <div class="emoji-container is-flex is-justify-content-center is-align-items-center" style="min-height: 10rem; overflow-y: hidden;">
           {#if visibleEmojis().length > 0}
             <div class="is-flex is-justify-content-center is-align-items-center gap-4">
               {#each visibleEmojis() as item, i (i)}
                 {#if item.emoji}
-                  <ruby class="has-text-centered animate-emoji" style="font-size: 5rem; line-height: 1; display: inline-flex; flex-direction: column-reverse; align-items: center;">
+                  <ruby class="has-text-centered animate-emoji" style="font-size: {appState.emojiFontSize}rem; line-height: 1; display: inline-flex; flex-direction: column-reverse; align-items: center;">
                     <span>{item.emoji}</span>
-                    <rt class="has-text-weight-bold" style="font-size: 1.4rem; line-height: 1.2; text-transform: lowercase; display: block; margin-bottom: 2px;">{item.rep}</rt>
+                    <rt class="has-text-weight-bold" style="font-size: 0.5em; line-height: 1.2; text-transform: lowercase; display: block; margin-bottom: 2px;">{item.rep}</rt>
                   </ruby>
                 {:else if item.file}
-                  <ruby class="has-text-centered animate-emoji" style="font-size: 5rem; line-height: 1; display: inline-flex; flex-direction: column-reverse; align-items: center;">
-                    <img src={item.file} alt={item.rep} style="width: 100%; height: auto; max-width: 100px; border-radius: 8px;" />
-                    <rt class="has-text-weight-bold" style="font-size: 1.4rem; line-height: 1.2; text-transform: lowercase; display: block; margin-bottom: 2px;">{item.rep}</rt>
+                  <ruby class="has-text-centered animate-emoji" style="font-size: {appState.emojiFontSize}rem; line-height: 1; display: inline-flex; flex-direction: column-reverse; align-items: center;">
+                    <img src={item.file} alt={item.rep} style="width: {appState.emojiFontSize * 1.25}rem; height: auto; border-radius: 8px;" />
+                    <rt class="has-text-weight-bold" style="font-size: 0.5em; line-height: 1.2; text-transform: lowercase; display: block; margin-bottom: 2px;">{item.rep}</rt>
                   </ruby>
                 {/if}
               {/each}
             </div>
           {:else}
             <!-- Transparent placeholder to prevent visual jumping -->
-            <div style="font-size: 5rem; opacity: 0; line-height: 1;">❓</div>
+            <div style="font-size: {appState.emojiFontSize}rem; opacity: 0; line-height: 1;">❓</div>
           {/if}
         </div>
 
@@ -330,6 +344,47 @@
             >
               {isFullscreen ? '⤢' : '⛶'}
             </button>
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div
+              class="dropdown is-up is-right {isMoreOpen ? 'is-active' : ''} ml-1"
+              onclick={(e) => e.stopPropagation()}
+            >
+              <div class="dropdown-trigger">
+                <button
+                  class="button is-small"
+                  title="More"
+                  aria-haspopup="true"
+                  aria-controls="more-menu"
+                  onclick={toggleMore}
+                >
+                  ☰
+                </button>
+              </div>
+              <div class="dropdown-menu" id="more-menu" role="menu">
+                <div class="dropdown-content" style="min-width: 220px;">
+                  <div class="dropdown-item">
+                    <label class="label is-small mb-1" for="emoji-size-slider">
+                      Emoji size: {appState.emojiFontSize}rem
+                    </label>
+                    <input
+                      id="emoji-size-slider"
+                      type="range"
+                      min="5"
+                      max="25"
+                      step="1"
+                      value={appState.emojiFontSize}
+                      oninput={(e) => appState.setEmojiFontSize(parseInt(e.currentTarget.value, 10))}
+                      style="width: 100%;"
+                    />
+                    <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                      <span>5rem</span>
+                      <span>25rem</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </footer>
