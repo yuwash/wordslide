@@ -6,7 +6,6 @@
   let step = $state(0);
   let isPlaying = $state(false);
   let intervalId: any = null;
-  let showGallery = $state(false);
 
   // Derive active word
   const activeWord = $derived(appState.words[appState.currentWordIndex] || null);
@@ -180,15 +179,6 @@
     if (intervalId) clearInterval(intervalId);
   });
 
-  // Dynamically generate gallery items from loaded mnemonic mapping
-  const guideItems = $derived(() => {
-    return Object.entries(appState.mnemonicMapping.mappings).map(([letter, item]) => ({
-      letter,
-      emoji: item.emoji,
-      file: item.file,
-      desc: item.description
-    }));
-  });
 </script>
 
 <div class="learn-container">
@@ -313,36 +303,6 @@
     </div>
   {/if}
 
-  <!-- Collapsible Mnemonic Image Gallery -->
-  <div class="guide-box mx-auto mt-6" style="max-width: 600px;">
-    <button class="button is-fullwidth" onclick={() => showGallery = !showGallery}>
-      {showGallery ? 'Hide Mnemonic Image Gallery' : 'Show Mnemonic Image Gallery'}
-    </button>
-
-    {#if showGallery}
-      <div class="box mt-3">
-        <h4 class="title is-5 mb-3">Mnemonic Image Gallery ({appState.mnemonicMapping.alphabet})</h4>
-        <p class="subtitle is-6 mb-4">
-          Each word group is represented by one of 12 images acting as visual mnemonics:
-        </p>
-        <div class="grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem;">
-          {#each guideItems() as item}
-            <div class="card is-flex is-align-items-center gap-3 p-2 mb-0">
-              {#if item.emoji}
-                <span class="is-size-2">{item.emoji}</span>
-              {:else if item.file}
-                <img src={item.file} alt={item.letter} style="width: 100%; height: auto; max-width: 60px; border-radius: 8px;" />
-              {/if}
-              <div>
-                <strong>{item.letter}</strong>
-                <p class="is-size-7">{item.desc}</p>
-              </div>
-            </div>
-          {/each}
-        </div>
-      </div>
-    {/if}
-  </div>
 </div>
 
 <style>
