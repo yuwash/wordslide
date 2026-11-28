@@ -6,6 +6,8 @@
   let step = $state(0);
   let isPlaying = $state(false);
   let intervalId: any = null;
+  let learnContainer: HTMLDivElement | null = $state(null);
+  let isFullscreen = $state(false);
 
   // Derive active word
   const activeWord = $derived(appState.words[appState.currentWordIndex] || null);
@@ -157,6 +159,28 @@
     }
   }
 
+  async function toggleFullscreen() {
+    if (!learnContainer) return;
+    try {
+      if (!document.fullscreenElement) {
+        await learnContainer.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch (err) {
+      console.error('Fullscreen request failed:', err);
+    }
+  }
+
+  // Keep fullscreen state in sync (e.g. when the user presses Esc)
+  $effect(() => {
+    const handler = () => {
+      isFullscreen = !!learnContainer && document.fullscreenElement === learnContainer;
+    };
+    document.addEventListener('fullscreenchange', handler);
+    return () => document.removeEventListener('fullscreenchange', handler);
+  });
+
   // Effect to automatically run and update intervals when isPlaying or duration changes
   $effect(() => {
     if (isPlaying) {
@@ -181,7 +205,7 @@
 
 </script>
 
-<div class="learn-container">
+<div class="learn-container" bind:this={learnContainer}>
   {#if appState.words.length === 0}
     <div class="notification is-warning has-text-centered">
       <p class="title is-4">No words loaded</p>
@@ -189,7 +213,7 @@
     </div>
   {:else if activeWord}
     <!-- Main Card Display -->
-    <div class="card my-3 mx-auto" style="max-width: 50rem">
+    <div class="card my-3 mx-auto">
       <div class="card-content has-text-centered">
         <!-- Word's Meaning (Always Visible) -->
         <div>
@@ -291,12 +315,21 @@
               </button>
             </div>
           </div>
-          <div>
-            {#if isPlaying}
-              <span class="tag is-danger animate-pulse">● Autoplay Active</span>
-            {:else}
-              <span class="tag">Paused</span>
-            {/if}
+          <div class="is-flex is-align-items-center">
+            <div>
+              {#if isPlaying}
+                <span class="tag is-danger animate-pulse">● Autoplay Active</span>
+              {:else}
+                <span class="tag">Paused</span>
+              {/if}
+            </div>
+            <button
+              class="button is-small ml-1"
+              title={isFullscreen ? 'Exit full screen' : 'Full screen'}
+              onclick={toggleFullscreen}
+            >
+              {isFullscreen ? '⤢' : '⛶'}
+            </button>
           </div>
         </div>
       </footer>
@@ -326,5 +359,16 @@
   @keyframes popIn {
     0% { transform: scale(0.5); opacity: 0; }
     100% { transform: scale(1); opacity: 1; }
+  }
+
+  /* Fullscreen: show only the learn container, expanded to fill the screen */
+  .learn-container:fullscreen {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    overflow-y: auto;
+  }
+  .learn-container:fullscreen .card {
+    width: 100%;
   }
 </style>
