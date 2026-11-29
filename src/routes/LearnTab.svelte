@@ -271,12 +271,6 @@
             <!-- Progress Indicator -->
             <span class="tag is-info mr-1">Word {appState.currentWordIndex + 1} of {appState.words.length}</span>
             <span class="tag mr-1">Step {step} / {totalSteps}</span>
-
-            {#if isFullyRevealed}
-              <span class="tag is-success">Fully Revealed</span>
-            {:else}
-              <span class="tag is-warning">Revealing...</span>
-            {/if}
           </p>
         </div>
       </div>
