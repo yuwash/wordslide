@@ -257,7 +257,10 @@
             </div>
           {:else}
             <!-- Transparent placeholder to prevent visual jumping -->
-            <div style="font-size: {appState.emojiFontSize}rem; opacity: 0; line-height: 1;">❓</div>
+            <ruby class="has-text-centered" style="font-size: {appState.emojiFontSize}rem; line-height: 1; display: inline-flex; flex-direction: column-reverse; opacity: 0" aria-hidden="true">
+              <span>❓</span>
+              <rt style="font-size: 0.5em; line-height: 1.2; display: block; margin-bottom: 2px;">?</rt>
+            </ruby>
           {/if}
         </div>
 
