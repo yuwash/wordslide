@@ -267,38 +267,6 @@
 </script>
 
 <div class="box">
-  <h2 class="title is-4">Configure Slideshow</h2>
-
-  <!-- Duration Configuration -->
-  <div class="field mb-5">
-    <label class="label" for="duration-input">Flip / Reveal Duration (seconds)</label>
-    <div class="control is-flex is-align-items-center gap-3">
-      <input
-        id="duration-input"
-        class="input style-input-width"
-        type="number"
-        min="0.5"
-        max="30"
-        step="0.5"
-        bind:value={appState.duration}
-        style="width: 100px; margin-right: 15px;"
-      />
-      <input
-        type="range"
-        min="0.5"
-        max="10"
-        step="0.5"
-        bind:value={appState.duration}
-        class="slider"
-        style="flex-grow: 1;"
-      />
-      <span class="ml-3 tag is-info">{appState.duration}s per step</span>
-    </div>
-    <p class="help">Adjust the duration (in seconds) for each automatic card flip and reveal step.</p>
-  </div>
-
-  <hr />
-
   <!-- Zip Mapping Upload -->
   <h2 class="title is-4">Import Mnemonic Mapping</h2>
   <p class="subtitle is-6">

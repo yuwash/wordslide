@@ -361,6 +361,26 @@
               <div class="dropdown-menu" id="more-menu" role="menu">
                 <div class="dropdown-content" style="min-width: 220px;">
                   <div class="dropdown-item">
+                    <label class="label is-small mb-1" for="duration-slider">
+                      Flip / Reveal: {appState.duration}s
+                    </label>
+                    <input
+                      id="duration-slider"
+                      type="range"
+                      min="0.5"
+                      max="10"
+                      step="0.5"
+                      value={appState.duration}
+                      oninput={(e) => { appState.duration = parseFloat(e.currentTarget.value); }}
+                      style="width: 100%;"
+                    />
+                    <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                      <span>0.5s</span>
+                      <span>10s</span>
+                    </div>
+                  </div>
+                  <hr class="dropdown-divider" />
+                  <div class="dropdown-item">
                     <label class="label is-small mb-1" for="emoji-size-slider">
                       Emoji size: {appState.emojiFontSize}rem
                     </label>
