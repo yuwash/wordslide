@@ -391,9 +391,6 @@
 </div>
 
 <style>
-  .gap-3 {
-    gap: 0.75rem;
-  }
   .gap-4 {
     gap: 1.5rem;
   }
