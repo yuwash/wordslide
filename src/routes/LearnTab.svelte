@@ -123,6 +123,35 @@
     return list;
   });
 
+  // The tokipona letter of the next emoji that will be revealed (null if none)
+  const nextEmojiLetter = $derived(() => {
+    if (!activeWord || G === 0) return null;
+    const phases = revealPhases();
+    for (let i = step; i < phases.length; i++) {
+      if (phases[i].phase === 0) {
+        const rep = getRepresentativeGrapheme(groups[phases[i].gIdx]);
+        return mapToTokiPona(rep);
+      }
+    }
+    return null;
+  });
+
+  // Clicking the sidebar button matching the next emoji skips ahead to that
+  // emoji's reveal phase (skipping any text phase in between).
+  function handleEmojiClick(letter: string) {
+    if (!activeWord || G === 0) return;
+    const phases = revealPhases();
+    for (let i = step; i < phases.length; i++) {
+      if (phases[i].phase === 0) {
+        const rep = getRepresentativeGrapheme(groups[phases[i].gIdx]);
+        if (mapToTokiPona(rep) === letter) {
+          step = i + 1;
+        }
+        return;
+      }
+    }
+  }
+
   function advanceStep() {
     if (appState.words.length === 0) return;
     
@@ -268,30 +297,51 @@
         <hr style="opacity: 0.5;" />
 
         <!-- Representative Ruby Emoji Space -->
-        <div class="emoji-container is-flex is-justify-content-center is-align-items-center" style="min-height: 10rem; overflow-y: hidden;">
-          {#if visibleEmojis().length > 0}
-            <div class="is-flex is-justify-content-center is-align-items-center gap-4">
-              {#each visibleEmojis() as item, i (i)}
-                {#if item.emoji}
-                  <ruby class="has-text-centered animate-emoji" style="font-size: {appState.emojiFontSize}rem; line-height: 1; display: inline-flex; flex-direction: column-reverse; align-items: center;">
-                    <span>{item.emoji}</span>
-                    <rt class="has-text-weight-bold" style="font-size: 0.5em; line-height: 1.2; text-transform: lowercase; display: block; margin-bottom: 2px;">{item.rep}</rt>
-                  </ruby>
-                {:else if item.file}
-                  <ruby class="has-text-centered animate-emoji" style="font-size: {appState.emojiFontSize}rem; line-height: 1; display: inline-flex; flex-direction: column-reverse; align-items: center;">
-                    <img src={item.file} alt={item.rep} style="width: {appState.emojiFontSize * 1.25}rem; height: auto; border-radius: 8px;" />
-                    <rt class="has-text-weight-bold" style="font-size: 0.5em; line-height: 1.2; text-transform: lowercase; display: block; margin-bottom: 2px;">{item.rep}</rt>
-                  </ruby>
-                {/if}
+        <div class="columns m-1" style="min-height: 10rem; overflow-y: hidden;">
+          <div class="emoji-container column is-justify-content-center is-align-items-center">
+            {#if visibleEmojis().length > 0}
+              <div class="is-flex is-justify-content-center is-align-items-center gap-4">
+                {#each visibleEmojis() as item, i (i)}
+                  {#if item.emoji}
+                    <ruby class="has-text-centered animate-emoji" style="font-size: {appState.emojiFontSize}rem; line-height: 1; display: inline-flex; flex-direction: column-reverse; align-items: center;">
+                      <span>{item.emoji}</span>
+                      <rt class="has-text-weight-bold" style="font-size: 0.5em; line-height: 1.2; text-transform: lowercase; display: block; margin-bottom: 2px;">{item.rep}</rt>
+                    </ruby>
+                  {:else if item.file}
+                    <ruby class="has-text-centered animate-emoji" style="font-size: {appState.emojiFontSize}rem; line-height: 1; display: inline-flex; flex-direction: column-reverse; align-items: center;">
+                      <img src={item.file} alt={item.rep} style="width: {appState.emojiFontSize * 1.25}rem; height: auto; border-radius: 8px;" />
+                      <rt class="has-text-weight-bold" style="font-size: 0.5em; line-height: 1.2; text-transform: lowercase; display: block; margin-bottom: 2px;">{item.rep}</rt>
+                    </ruby>
+                  {/if}
+                {/each}
+              </div>
+            {:else}
+              <!-- Transparent placeholder to prevent visual jumping -->
+              <ruby class="has-text-centered" style="font-size: {appState.emojiFontSize}rem; line-height: 1; display: inline-flex; flex-direction: column-reverse; opacity: 0" aria-hidden="true">
+                <span>❓</span>
+                <rt style="font-size: 0.5em; line-height: 1.2; display: block; margin-bottom: 2px;">?</rt>
+              </ruby>
+            {/if}
+          </div>
+
+          <!-- Compact emoji palette: click the next emoji to skip its reveal -->
+          <div class="emoji-sidebar column is-narrow fixed-grid has-2-cols">
+            <div class="grid is-gap-0">
+              {#each Object.entries(appState.mnemonicMapping.mappings) as [letter, entry]}
+                <button
+                  class="button cell is-size-5 p-1"
+                  title={letter}
+                  onclick={() => handleEmojiClick(letter)}
+                >
+                  {#if entry.emoji}
+                    <span>{entry.emoji}</span>
+                  {:else if entry.file}
+                    <img src={entry.file} alt={letter} />
+                  {/if}
+                </button>
               {/each}
             </div>
-          {:else}
-            <!-- Transparent placeholder to prevent visual jumping -->
-            <ruby class="has-text-centered" style="font-size: {appState.emojiFontSize}rem; line-height: 1; display: inline-flex; flex-direction: column-reverse; opacity: 0" aria-hidden="true">
-              <span>❓</span>
-              <rt style="font-size: 0.5em; line-height: 1.2; display: block; margin-bottom: 2px;">?</rt>
-            </ruby>
-          {/if}
+          </div>
         </div>
 
         <!-- Word Space -->
@@ -458,6 +508,14 @@
   @keyframes popIn {
     0% { transform: scale(0.5); opacity: 0; }
     100% { transform: scale(1); opacity: 1; }
+  }
+
+  /* Compact emoji palette shown to the right of the reveal area */
+  .emoji-sidebar img {
+    width: 2em;
+    min-width: 2em;  /* For some reason it is otherwise squashed */
+    height: 2em;
+    object-fit: contain;
   }
 
   /* Fullscreen: show only the learn container, expanded to fill the screen */
