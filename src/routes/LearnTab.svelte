@@ -279,7 +279,7 @@
                   </ruby>
                 {:else if item.file}
                   <ruby class="has-text-centered animate-emoji" style="font-size: {appState.emojiFontSize}rem; line-height: 1; display: inline-flex; flex-direction: column-reverse; align-items: center;">
-                    <img src={item.file} alt={item.rep} style="width: {appState.emojiFontSize * 1.25}rem; height: auto; border-radius: 8px;" />
+                    <img src={item.file} alt={item.rep} style="width: {appState.emojiFontSize}rem; height: auto; border-radius: 8px;" />
                     <rt class="has-text-weight-bold" style="font-size: 0.5em; line-height: 1.2; text-transform: lowercase; display: block; margin-bottom: 2px;">{item.rep}</rt>
                   </ruby>
                 {/if}
