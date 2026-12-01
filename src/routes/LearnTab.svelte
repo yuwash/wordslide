@@ -123,6 +123,35 @@
     return list;
   });
 
+  // The tokipona letter of the next emoji that will be revealed (null if none)
+  const nextEmojiLetter = $derived(() => {
+    if (!activeWord || G === 0) return null;
+    const phases = revealPhases();
+    for (let i = step; i < phases.length; i++) {
+      if (phases[i].phase === 0) {
+        const rep = getRepresentativeGrapheme(groups[phases[i].gIdx]);
+        return mapToTokiPona(rep);
+      }
+    }
+    return null;
+  });
+
+  // Clicking the sidebar button matching the next emoji skips ahead to that
+  // emoji's reveal phase (skipping any text phase in between).
+  function handleEmojiClick(letter: string) {
+    if (!activeWord || G === 0) return;
+    const phases = revealPhases();
+    for (let i = step; i < phases.length; i++) {
+      if (phases[i].phase === 0) {
+        const rep = getRepresentativeGrapheme(groups[phases[i].gIdx]);
+        if (mapToTokiPona(rep) === letter) {
+          step = i + 1;
+        }
+        return;
+      }
+    }
+  }
+
   function advanceStep() {
     if (appState.words.length === 0) return;
     
@@ -268,7 +297,7 @@
         <hr style="opacity: 0.5;" />
 
         <!-- Representative Ruby Emoji Space -->
-        <div class="emoji-container is-flex is-justify-content-center is-align-items-center" style="min-height: 10rem; overflow-y: hidden;">
+        <div class="emoji-container is-flex is-justify-content-center is-align-items-center">
           {#if visibleEmojis().length > 0}
             <div class="is-flex is-justify-content-center is-align-items-center gap-4">
               {#each visibleEmojis() as item, i (i)}
@@ -292,6 +321,25 @@
               <rt style="font-size: 0.5em; line-height: 1.2; display: block; margin-bottom: 2px;">?</rt>
             </ruby>
           {/if}
+        </div>
+
+        <!-- Compact emoji palette: click the next emoji to skip its reveal -->
+        <div class="emoji-buttons fixed-grid has-6-cols is-flex-shrink-0 my-3">
+          <div class="grid is-gap-0">
+            {#each Object.entries(appState.mnemonicMapping.mappings) as [letter, entry]}
+              <button
+                class="button cell is-size-4 p-1"
+                title={letter}
+                onclick={() => handleEmojiClick(letter)}
+              >
+                {#if entry.emoji}
+                  <span>{entry.emoji}</span>
+                {:else if entry.file}
+                  <img src={entry.file} alt={letter} />
+                {/if}
+              </button>
+            {/each}
+          </div>
         </div>
 
         <!-- Word Space -->
@@ -458,6 +506,13 @@
   @keyframes popIn {
     0% { transform: scale(0.5); opacity: 0; }
     100% { transform: scale(1); opacity: 1; }
+  }
+
+  /* Compact emoji palette shown to the right of the reveal area */
+  .emoji-buttons img {
+    min-width: 1.5em;  /* For some reason it is otherwise squashed */
+    height: 1.5em;
+    object-fit: contain;
   }
 
   /* Fullscreen: show only the learn container, expanded to fill the screen */
