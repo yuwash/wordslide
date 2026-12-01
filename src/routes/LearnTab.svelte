@@ -17,7 +17,26 @@
   const groups = $derived(activeWord ? splitWordIntoGroups(activeWord.word) : []);
   const G = $derived(groups.length);
   const M = $derived(Math.min(G, 3));
-  const totalSteps = $derived(2 * M + (G > 3 ? 1 : 0));
+
+  // A group that consists of just its representative letter needs no separate text phase
+  function isSingleLetterGroup(group: string): boolean {
+    return group === getRepresentativeGrapheme(group);
+  }
+
+  // Reveal phases for the first M groups: every group gets an emoji phase, and a
+  // text phase only when it adds letters beyond the ruby letter shown with the emoji.
+  const revealPhases = $derived(() => {
+    const list: { gIdx: number; phase: 0 | 1 }[] = [];
+    for (let i = 0; i < M; i++) {
+      list.push({ gIdx: i, phase: 0 });
+      if (!isSingleLetterGroup(groups[i])) {
+        list.push({ gIdx: i, phase: 1 });
+      }
+    }
+    return list;
+  });
+
+  const totalSteps = $derived(revealPhases().length + (G > 3 ? 1 : 0));
 
   // Derive displayed text for the current step
   const stepTextState = $derived(() => {
@@ -35,17 +54,27 @@
     }
 
     // It's one of the first M groups
-    const gIdx = Math.floor((step - 1) / 2);
-    const phase = (step - 1) % 2; // 0 for emoji, 1 for text
+    const current = revealPhases()[step - 1];
+    if (!current) {
+      return { text: '...', isFullyRevealed: false };
+    }
+
+    const { gIdx, phase } = current;
+    const isLastGroup = gIdx === G - 1;
 
     if (phase === 0) {
-      // Emoji phase: show groups before gIdx
-      const shownText = groups.slice(0, gIdx).join('');
-      return { text: shownText + '...', isFullyRevealed: false };
+      // Emoji phase: reveal the ruby letter together with its emoji
+      const shownText = groups.slice(0, gIdx).join('') + getRepresentativeGrapheme(groups[gIdx]);
+      // If this is the last group and its text phase is skipped, the word is complete
+      const isFullyRevealed = isLastGroup && isSingleLetterGroup(groups[gIdx]);
+      return {
+        text: shownText + (isFullyRevealed ? '' : '...'),
+        isFullyRevealed
+      };
     } else {
       // Text phase: show groups up to gIdx
       const shownText = groups.slice(0, gIdx + 1).join('');
-      const isFullyRevealed = (gIdx === G - 1);
+      const isFullyRevealed = isLastGroup;
       return {
         text: shownText + (isFullyRevealed ? '' : '...'),
         isFullyRevealed
@@ -64,10 +93,11 @@
 
     let count = 0;
     if (G > 3 && step === totalSteps) {
-      count = 3;
+      count = M;
     } else {
-      const gIdx = Math.floor((step - 1) / 2);
-      count = gIdx + 1;
+      const current = revealPhases()[step - 1];
+      if (!current) return [];
+      count = current.gIdx + 1;
     }
 
     const list: { emoji?: string; file?: string; rep: string }[] = [];
