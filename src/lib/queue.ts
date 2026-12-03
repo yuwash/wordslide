@@ -33,15 +33,19 @@ export class FlashcardQueueManager {
    * Advances the progress of the flashcard review session.
    * 
    * @param reviewedCardId The ID of the card that was just completed, or `undefined` / `null` if starting a fresh session.
+   * @param ignoreReviewCounter Do not increment the review counter for this call and do not check the
+   *   scheduledAtPosition for the next card. Give instead any next card that is not the same as the reviewedCardId.
    * @returns The ID of the next due card from the queue, or `null` if no queued card is due (indicating a new card can be introduced).
    */
-  public progress(reviewedCardId?: string | null): string | null {
-    // Increment total review counter on every progress call
-    this.reviewCounter++;
+  public progress(reviewedCardId?: string | null, ignoreReviewCounter: boolean = false): string | null {
+    if (!ignoreReviewCounter) {
+      // Increment total review counter on every progress call
+      this.reviewCounter++;
 
-    // 1. Process the card that was just completed (if provided)
-    if (reviewedCardId) {
-      this.requeueCard(reviewedCardId);
+      // 1. Process the card that was just completed (if provided)
+      if (reviewedCardId) {
+        this.requeueCard(reviewedCardId);
+      }
     }
 
     // 2. Check if the top card in the queue is ready for review
@@ -50,6 +54,13 @@ export class FlashcardQueueManager {
       // Return the due card ID without modifying its queue state.
       // The state only updates on the NEXT progress call when this card ID is passed back.
       return head.cardId;
+    }
+
+    if (ignoreReviewCounter) {
+      // Ignore scheduledAtPosition, just take anything that’s not the
+      // same card we just reviewed.
+      const card = this.queue.find(item => item.cardId !== reviewedCardId);
+      return card?.cardId ?? null;
     }
 
     // No card is ready to be reviewed; caller should introduce a new card

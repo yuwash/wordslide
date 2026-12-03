@@ -195,10 +195,15 @@
 
   function nextWord() {
     if (appState.words.length === 0) return;
+    let nextWordIndex = appState.currentWordIndex + 1;
+    if (appState.words.length <= nextWordIndex) {
+      // No more word to load, need to eagerly progress the queue.
+      const nextCardId = appState.queueManager.progress(activeWord.id, true);
+      if (nextCardId == null) return;  // There’s probably only one card.
+      nextWordIndex = appState.words.findIndex(w => w.id === nextCardId);
+    }
     step = 0;
-    appState.setCurrentWordIndex(
-      (appState.currentWordIndex + 1) % appState.words.length
-    );
+    appState.setCurrentWordIndex(nextWordIndex);
   }
 
   function startSlideshow() {
