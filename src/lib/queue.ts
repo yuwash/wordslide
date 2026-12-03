@@ -23,6 +23,7 @@ export class FlashcardQueueManager {
   private queue: QueuedCard[] = [];
   private reviewCounter: number = 0;
   private readonly waitingIntervals: number[];
+  private fifo: boolean = false;  // false: lifo (last in first out).
 
   constructor(config?: FlashcardQueueConfig) {
     this.waitingIntervals = config?.waitingIntervals ?? [1, 3, 10, 30, 100];
@@ -92,7 +93,11 @@ export class FlashcardQueueManager {
    */
   private insertInOrder(card: QueuedCard): void {
     const insertIndex = this.queue.findIndex(
-      (item) => item.scheduledAtPosition > card.scheduledAtPosition
+      // Fifo: insert new item at the end of same-position items.
+      // Lifo: insert new item at the beginning of same-position items.
+      this.fifo
+        ? ((item) => item.scheduledAtPosition > card.scheduledAtPosition)
+        : ((item) => item.scheduledAtPosition >= card.scheduledAtPosition)
     );
 
     if (insertIndex === -1) {
