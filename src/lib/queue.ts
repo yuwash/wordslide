@@ -139,3 +139,61 @@ export class FlashcardQueueManager {
     this.waitingIntervals = [...state.waitingIntervals];
   }
 }
+
+export interface ArrayCard {
+  // This is just for duck-typing, the actual array item would contain
+  // more information.
+  id: string;
+}
+
+export class FlashcardArrayQueueFeeder {
+  constructor(queueManager: FlashcardQueueManager, cardsArray: ArrayCard[]) {
+    this.queueManager = queueManager;
+    this.cardsArray = cardsArray;
+    this.nextArrayWordIndex = 0;
+    this.currentCardId = null;
+  }
+
+  private nextFromArray(): ArrayCard | null {
+    if (this.nextArrayWordIndex >= this.cardsArray.length) {
+      return null;
+    }
+    const card = this.cardsArray[this.nextArrayWordIndex];
+    this.nextArrayWordIndex++;
+    return card;
+  }
+
+  public progress(): ArrayCard | null {
+    let nextCard: ArrayCard | null = null;
+    if (this.nextArrayWordIndex == 0 && this.currentCardId == null) {
+      nextCard = this.nextFromArray();
+      if (nextCard == null) return null;  // There’s no card anywhere.
+      this.currentCardId = nextCard.id;
+      // We don’t call progress so that reviewCounter is not yet incremented.
+      return nextCard;
+    }
+    let nextCardId = (
+      // Always call progress, even when currentCardId is null, to
+      // increment reviewCounter and potentially get a card from the
+      // queue.
+      this.queueManager.progress(this.currentCardId)
+    );
+    if (nextCardId === null) {
+      // No queued card is due; feed a new card.
+      nextCard = this.nextFromArray();
+      nextCardId = nextCard ? nextCard.id : (
+        // No more card to load, need to eagerly progress the queue.
+        // reviewCounter is not incremented here, as it was already
+        // incremented in the progress call further up.
+        this.queueManager.progress(this.currentCardId, true)
+      );
+    }
+    if (nextCard === null && nextCardId !== null) {
+      // nextCardId to be still null probably means that three’s only one card.
+      nextCard = this.cardsArray.find((card) => card.id === nextCardId) ?? null;
+    }
+
+    this.currentCardId = nextCardId;
+    return nextCard;
+  }
+}
