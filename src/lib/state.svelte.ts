@@ -1,5 +1,5 @@
 import defaultMapping from './tokipona-12-emoji.json';
-import { FlashcardQueueManager } from './queue';
+import { FlashcardQueueManager, FlashcardArrayQueueFeeder } from './queue';
 
 export interface WordItem {
   id: string;
@@ -171,3 +171,31 @@ class AppState {
 }
 
 export const appState = new AppState();
+
+/**
+ * Creates a FlashcardArrayQueueFeeder wired to the current AppState.
+ *
+ * The feeder reads its cards from `appState.words`, uses the shared
+ * `appState.queueManager`, and starts from the persisted `currentWordIndex`.
+ */
+export function createAppStateFeeder(): FlashcardArrayQueueFeeder<WordItem> {
+  return new FlashcardArrayQueueFeeder(
+    appState.queueManager,
+    appState.words,
+    appState.currentWordIndex
+  );
+}
+
+/**
+ * Advances a feeder created by {@link createAppStateFeeder} and persists the
+ * resulting AppState (queue state and current word index) to localStorage.
+ *
+ * @param feeder The feeder to advance.
+ * @returns The next {@link WordItem} to review, or `null` when the word list is exhausted.
+ */
+export function progressAppStateFeeder(feeder: FlashcardArrayQueueFeeder<WordItem>): WordItem | null {
+  const nextCard = feeder.progress();
+  appState.setCurrentWordIndex(feeder.getArrayIndex());
+  appState.saveQueueState();
+  return nextCard;
+}

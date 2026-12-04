@@ -146,15 +146,28 @@ export interface ArrayCard {
   id: string;
 }
 
-export class FlashcardArrayQueueFeeder {
-  constructor(queueManager: FlashcardQueueManager, cardsArray: ArrayCard[]) {
+export class FlashcardArrayQueueFeeder<T extends ArrayCard = ArrayCard> {
+  constructor(
+    queueManager: FlashcardQueueManager,
+    cardsArray: T[],
+    initialIndex: number = 0
+  ) {
     this.queueManager = queueManager;
     this.cardsArray = cardsArray;
-    this.nextArrayWordIndex = 0;
+    this.nextArrayWordIndex = initialIndex;
     this.currentCardId = null;
   }
 
-  private nextFromArray(): ArrayCard | null {
+  /**
+   * Returns the current position within the backing cards array, i.e. the
+   * index of the next card that would be fed from the array. Useful for
+   * persisting/restoring progress.
+   */
+  public getArrayIndex(): number {
+    return this.nextArrayWordIndex;
+  }
+
+  private nextFromArray(): T | null {
     if (this.nextArrayWordIndex >= this.cardsArray.length) {
       return null;
     }
@@ -163,8 +176,8 @@ export class FlashcardArrayQueueFeeder {
     return card;
   }
 
-  public progress(): ArrayCard | null {
-    let nextCard: ArrayCard | null = null;
+  public progress(): T | null {
+    let nextCard: T | null = null;
     if (this.nextArrayWordIndex == 0 && this.currentCardId == null) {
       nextCard = this.nextFromArray();
       if (nextCard == null) return null;  // There’s no card anywhere.
