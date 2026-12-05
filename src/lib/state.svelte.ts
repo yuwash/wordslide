@@ -42,11 +42,20 @@ class AppState {
   mnemonicMapping = $state<MnemonicMapping>(defaultMapping as MnemonicMapping);
   mnemonicMappingName = $state<string>('tokipona-12-emoji.json');
   queueManager = $state<FlashcardQueueManager>(new FlashcardQueueManager());
+  queueFeeder = $state<FlashcardArrayQueueFeeder<WordItem>>();
   currentWordIndex = $state<number>(0);
   emojiFontSize = $state<number>(5);
 
   constructor() {
     this.loadFromLocalStorage();
+  }
+
+  private recreateQueueFeeder() {
+    this.queueFeeder = new FlashcardArrayQueueFeeder(
+      this.queueManager,
+      this.words,
+      this.currentWordIndex
+    );
   }
 
   private loadFromLocalStorage(): void {
@@ -96,6 +105,8 @@ class AppState {
           this.emojiFontSize = Math.min(25, Math.max(5, parsed));
         }
       }
+
+      this.recreateQueueFeeder()
     } catch (error) {
       console.error('Failed to load state from localStorage:', error);
     }
@@ -112,6 +123,7 @@ class AppState {
 
   setWords(newWords: WordItem[]) {
     this.words = newWords;
+    this.recreateQueueFeeder();
     this.saveItemToLocalStorage('words', JSON.stringify(this.words));
   }
 
@@ -129,6 +141,7 @@ class AppState {
 
   setCurrentWordIndex(index: number) {
     this.currentWordIndex = index;
+    this.recreateQueueFeeder();
     this.saveItemToLocalStorage('currentWordIndex', this.currentWordIndex.toString());
   }
 
@@ -173,29 +186,15 @@ class AppState {
 export const appState = new AppState();
 
 /**
- * Creates a FlashcardArrayQueueFeeder wired to the current AppState.
- *
- * The feeder reads its cards from `appState.words`, uses the shared
- * `appState.queueManager`, and starts from the persisted `currentWordIndex`.
- */
-export function createAppStateFeeder(): FlashcardArrayQueueFeeder<WordItem> {
-  return new FlashcardArrayQueueFeeder(
-    appState.queueManager,
-    appState.words,
-    appState.currentWordIndex
-  );
-}
-
-/**
  * Advances a feeder created by {@link createAppStateFeeder} and persists the
  * resulting AppState (queue state and current word index) to localStorage.
  *
  * @param feeder The feeder to advance.
  * @returns The next {@link WordItem} to review, or `null` when the word list is exhausted.
  */
-export function progressAppStateFeeder(feeder: FlashcardArrayQueueFeeder<WordItem>): WordItem | null {
-  const nextCard = feeder.progress();
-  appState.setCurrentWordIndex(feeder.getArrayIndex());
+export function progressAppStateFeeder(): WordItem | null {
+  const nextCard = appState.queueFeeder.progress();
+  appState.setCurrentWordIndex(appState.queueFeeder.getArrayIndex());
   appState.saveQueueState();
   return nextCard;
 }
