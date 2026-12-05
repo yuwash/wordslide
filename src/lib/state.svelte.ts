@@ -1,8 +1,8 @@
 // Import statements remain unchanged
 import defaultMapping from './tokipona-12-emoji.json';
-import { FlashcardQueueManager, FlashcardArrayQueueFeeder } from './queue';
+import { FlashcardQueueManager, FlashcardArrayQueueFeeder, ArrayCard } from './queue';
 
-export interface WordItem {
+export interface WordItem extends ArrayCard { // Ensure WordItem extends ArrayCard for type compatibility
   id: string;
   word: string;
   meaning: string;
@@ -43,19 +43,21 @@ class AppState {
   mnemonicMapping = $state<MnemonicMapping>(defaultMapping as MnemonicMapping);
   mnemonicMappingName = $state<string>('tokipona-12-emoji.json');
   queueManager = $state<FlashcardQueueManager>(new FlashcardQueueManager());
-  queueFeeder = $state<FlashcardArrayQueueFeeder<WordItem>>();
+  queueFeeder: FlashcardArrayQueueFeeder<WordItem> | null = null; // Initialize as null
   currentWordIndex = $state<number>(0);
   emojiFontSize = $state<number>(5);
 
   constructor() {
     this.loadFromLocalStorage();
+    // Ensure queueFeeder is initialized after loading state
+    this.recreateQueueFeeder();
   }
 
   private recreateQueueFeeder() {
-    this.queueFeeder = new FlashcardArrayQueueFeeder(
+    this.queueFeeder = new FlashcardArrayQueueFeeder<WordItem>(
       this.queueManager,
       this.words,
-      this.currentWordIndex
+      this.currentWordIndex // Pass the currentWordIndex to initialize the feeder
     );
   }
 
@@ -107,7 +109,6 @@ class AppState {
         }
       }
 
-      this.recreateQueueFeeder()
     } catch (error) {
       console.error('Failed to load state from localStorage:', error);
     }
@@ -124,8 +125,12 @@ class AppState {
 
   setWords(newWords: WordItem[]) {
     this.words = newWords;
-    this.recreateQueueFeeder();
+    this.recreateQueueFeeder(); // Recreate feeder with new words and reset index
     this.saveItemToLocalStorage('words', JSON.stringify(this.words));
+    // Reset currentWordIndex and queue state when words change
+    this.setCurrentWordIndex(0);
+    this.queueManager.restoreState({ queue: [], reviewCounter: 0, waitingIntervals: this.queueManager.getState().waitingIntervals });
+    this.saveQueueState();
   }
 
   setDuration(secs: number) {
@@ -142,7 +147,15 @@ class AppState {
 
   setCurrentWordIndex(index: number) {
     this.currentWordIndex = index;
-    this.recreateQueueFeeder();
+    // Update the feeder's internal index and current card ID
+    if (this.queueFeeder) {
+      // Re-initialize feeder with the new index. This will also update its internal currentCardId.
+      this.queueFeeder = new FlashcardArrayQueueFeeder<WordItem>(
+        this.queueManager,
+        this.words,
+        this.currentWordIndex
+      );
+    }
     this.saveItemToLocalStorage('currentWordIndex', this.currentWordIndex.toString());
   }
 
@@ -181,23 +194,50 @@ class AppState {
     this.queueManager.restoreState(state.queueState);
     this.currentWordIndex = state.currentWordIndex;
     this.emojiFontSize = state.emojiFontSize ?? 5;
+    // Ensure queueFeeder is recreated with the restored state
+    this.recreateQueueFeeder();
   }
 }
 
 export const appState = new AppState();
 
 /**
- * Advances a feeder created by {@link createAppStateFeeder} and persists the
+ * Advances the feeder created by {@link createAppStateFeeder} and persists the
  * resulting AppState (queue state and current word index) to localStorage.
  *
- * @param feeder The feeder to advance.
  * @returns The next {@link WordItem} to review, or `null` when the word list is exhausted.
  */
 export function progressAppStateFeeder(): WordItem | null {
-  // Pass the current word's ID so the queue manager can properly re‑queue it.
-  const currentWordId = appState.words[appState.currentWordIndex]?.id ?? null;
-  const nextCard = appState.queueFeeder.progress(currentWordId);
-  appState.setCurrentWordIndex(appState.queueFeeder.getArrayIndex());
-  appState.saveQueueState();
+  if (!appState.queueFeeder) {
+    console.error("queueFeeder is not initialized!");
+    return null;
+  }
+
+  // The progress method of queueFeeder now handles getting the next card
+  // from either the queue or the array, and updates its internal state.
+  const nextCard = appState.queueFeeder.progress();
+
+  if (nextCard) {
+    // Find the index of the nextCard in the appState.words array.
+    // This is crucial for updating currentWordIndex correctly.
+    const nextIndex = appState.words.findIndex(word => word.id === nextCard.id);
+    if (nextIndex !== -1) {
+      appState.setCurrentWordIndex(nextIndex);
+    } else {
+      // This case should ideally not happen if nextCard is from appState.words
+      console.error(`Card with ID ${nextCard.id} not found in appState.words`);
+      // Fallback: if the card is not found, we might need to reset or handle error.
+      // For now, we'll just not update currentWordIndex if it's not found.
+    }
+  } else {
+    // No more cards to show, either from queue or array.
+    // We might want to reset the currentWordIndex or indicate completion.
+    // For now, let's set it to the end of the array if it's not already.
+    if (appState.currentWordIndex < appState.words.length) {
+      appState.setCurrentWordIndex(appState.words.length);
+    }
+  }
+
+  appState.saveQueueState(); // Save the state of the queue manager
   return nextCard;
 }

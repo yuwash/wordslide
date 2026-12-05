@@ -1,7 +1,7 @@
 export interface FlashcardQueueConfig {
   /**
-   * Waiting numbers representing how many OTHER card reviews must occur 
-   * before this card is shown again. 
+   * Waiting numbers representing how many OTHER card reviews must occur
+   * before this card is shown again.
    * Default: [1, 3, 10, 30, 100]
    */
   waitingIntervals?: number[];
@@ -23,7 +23,7 @@ export class FlashcardQueueManager {
   private queue: QueuedCard[] = [];
   private reviewCounter: number = 0;
   private readonly waitingIntervals: number[];
-  private fifo: boolean = false;  // false: lifo (last in first out).
+  private fifo: boolean = false; // false: lifo (last in first out).
 
   constructor(config?: FlashcardQueueConfig) {
     this.waitingIntervals = config?.waitingIntervals ?? [1, 3, 10, 30, 100];
@@ -31,7 +31,7 @@ export class FlashcardQueueManager {
 
   /**
    * Advances the progress of the flashcard review session.
-   * 
+   *
    * @param reviewedCardId The ID of the card that was just completed, or `undefined` / `null` if starting a fresh session.
    * @param ignoreReviewCounter Do not increment the review counter for this call and do not check the
    *   scheduledAtPosition for the next card. Give instead any next card that is not the same as the reviewedCardId.
@@ -147,6 +147,11 @@ export interface ArrayCard {
 }
 
 export class FlashcardArrayQueueFeeder<T extends ArrayCard = ArrayCard> {
+  private queueManager: FlashcardQueueManager;
+  private cardsArray: T[];
+  private nextArrayWordIndex: number;
+  private currentCardId: string | null = null;
+
   constructor(
     queueManager: FlashcardQueueManager,
     cardsArray: T[],
@@ -155,58 +160,60 @@ export class FlashcardArrayQueueFeeder<T extends ArrayCard = ArrayCard> {
     this.queueManager = queueManager;
     this.cardsArray = cardsArray;
     this.nextArrayWordIndex = initialIndex;
-    this.currentCardId = null;
+    // If initialIndex is not 0, it means we are restoring state.
+    // We need to find the currentCardId based on the initialIndex.
+    if (initialIndex > 0 && initialIndex <= cardsArray.length) {
+      this.currentCardId = cardsArray[initialIndex - 1].id;
+    }
   }
 
   /**
-   * Returns the current position within the backing cards array, i.e. the
-   * index of the next card that would be fed from the array. Useful for
-   * persisting/restoring progress.
+   * Returns the index of the next card that would be fed from the array.
+   * This is used for persisting/restoring progress.
    */
   public getArrayIndex(): number {
     return this.nextArrayWordIndex;
   }
 
-  private nextFromArray(): T | null {
-    if (this.nextArrayWordIndex >= this.cardsArray.length) {
-      return null;
-    }
-    const card = this.cardsArray[this.nextArrayWordIndex];
-    this.nextArrayWordIndex++;
-    return card;
+  private getCardById(cardId: string): T | undefined {
+    return this.cardsArray.find(card => card.id === cardId);
   }
 
   public progress(): T | null {
+    // First, try to get a card from the queue manager.
+    const queuedCardId = this.queueManager.progress(this.currentCardId);
+
     let nextCard: T | null = null;
-    if (this.nextArrayWordIndex == 0 && this.currentCardId == null) {
-      nextCard = this.nextFromArray();
-      if (nextCard == null) return null;  // There’s no card anywhere.
-      this.currentCardId = nextCard.id;
-      // We don’t call progress so that reviewCounter is not yet incremented.
-      return nextCard;
-    }
-    let nextCardId = (
-      // Always call progress, even when currentCardId is null, to
-      // increment reviewCounter and potentially get a card from the
-      // queue.
-      this.queueManager.progress(this.currentCardId)
-    );
-    if (nextCardId === null) {
-      // No queued card is due; feed a new card.
-      nextCard = this.nextFromArray();
-      nextCardId = nextCard ? nextCard.id : (
-        // No more card to load, need to eagerly progress the queue.
-        // reviewCounter is not incremented here, as it was already
-        // incremented in the progress call further up.
-        this.queueManager.progress(this.currentCardId, true)
-      );
-    }
-    if (nextCard === null && nextCardId !== null) {
-      // nextCardId to be still null probably means that three’s only one card.
-      nextCard = this.cardsArray.find((card) => card.id === nextCardId) ?? null;
+    let nextCardId: string | null = null;
+
+    if (queuedCardId) {
+      // A card is due from the queue.
+      nextCard = this.getCardById(queuedCardId) ?? null;
+      nextCardId = queuedCardId;
+    } else {
+      // No card is due from the queue, so try to get a new card from the array.
+      if (this.nextArrayWordIndex < this.cardsArray.length) {
+        const newCard = this.cardsArray[this.nextArrayWordIndex];
+        nextCard = newCard;
+        nextCardId = newCard.id;
+        this.nextArrayWordIndex++;
+      } else {
+        // The array is exhausted. If there's only one card, it might be the same as currentCardId.
+        // In this case, we need to force progress the queue again to see if any card is due.
+        if (this.cardsArray.length === 1 && this.currentCardId === this.cardsArray[0].id) {
+          nextCardId = this.queueManager.progress(this.currentCardId, true); // Ignore review counter, just get next due
+          nextCard = this.getCardById(nextCardId ?? '') ?? null;
+        } else {
+          // Array exhausted and no card due from queue.
+          nextCardId = null;
+          nextCard = null;
+        }
+      }
     }
 
+    // Update the current card ID for the next iteration.
     this.currentCardId = nextCardId;
+
     return nextCard;
   }
 }
