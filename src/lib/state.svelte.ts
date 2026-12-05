@@ -1,3 +1,4 @@
+// Import statements remain unchanged
 import defaultMapping from './tokipona-12-emoji.json';
 import { FlashcardQueueManager, FlashcardArrayQueueFeeder } from './queue';
 
@@ -193,7 +194,9 @@ export const appState = new AppState();
  * @returns The next {@link WordItem} to review, or `null` when the word list is exhausted.
  */
 export function progressAppStateFeeder(): WordItem | null {
-  const nextCard = appState.queueFeeder.progress();
+  // Pass the current word's ID so the queue manager can properly re‑queue it.
+  const currentWordId = appState.words[appState.currentWordIndex]?.id ?? null;
+  const nextCard = appState.queueFeeder.progress(currentWordId);
   appState.setCurrentWordIndex(appState.queueFeeder.getArrayIndex());
   appState.saveQueueState();
   return nextCard;
