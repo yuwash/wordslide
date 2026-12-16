@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { appState } from '../lib/state.svelte';
+  import { appState, progressAppStateFeeder } from '../lib/state.svelte';
   import { splitWordIntoGroups, getRepresentativeGrapheme, mapToTokiPona } from '../lib/tokipona-12-sk';
 
   let step = $state(0);
@@ -157,23 +157,7 @@
     
     // If we've fully revealed the current word, queue it for review
     if (isFullyRevealed) {
-      const nextCardId = appState.queueManager.progress(activeWord.id);
-      appState.saveQueueState();
-      
-      if (nextCardId === null) {
-        // No card is due, show a new card
-        nextWord();
-      } else {
-        // Show the due card
-        const newIndex = appState.words.findIndex(w => w.id === nextCardId);
-        if (newIndex !== -1) {
-          step = 0;
-          appState.setCurrentWordIndex(newIndex);
-        } else {
-          // Fallback to next card if not found
-          nextWord();
-        }
-      }
+      nextWord();
     } else {
       // Continue revealing the current word
       if (step < totalSteps) {
@@ -194,16 +178,8 @@
   }
 
   function nextWord() {
-    if (appState.words.length === 0) return;
-    let nextWordIndex = appState.currentWordIndex + 1;
-    if (appState.words.length <= nextWordIndex) {
-      // No more word to load, need to eagerly progress the queue.
-      const nextCardId = appState.queueManager.progress(activeWord.id, true);
-      if (nextCardId == null) return;  // There’s probably only one card.
-      nextWordIndex = appState.words.findIndex(w => w.id === nextCardId);
-    }
+    progressAppStateFeeder();
     step = 0;
-    appState.setCurrentWordIndex(nextWordIndex);
   }
 
   function startSlideshow() {

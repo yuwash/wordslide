@@ -1,6 +1,7 @@
 // Import statements remain unchanged
 import defaultMapping from './tokipona-12-emoji.json';
-import { FlashcardQueueManager, FlashcardArrayQueueFeeder, ArrayCard } from './queue';
+import { FlashcardQueueManager, FlashcardArrayQueueFeeder } from './queue';
+import type { ArrayCard } from './queue';
 
 export interface WordItem extends ArrayCard { // Ensure WordItem extends ArrayCard for type compatibility
   id: string;
